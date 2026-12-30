@@ -179,7 +179,7 @@ summary { min-height: var(--control); display: flex; align-items: center; font-w
 .frame { height: calc(100dvh - var(--topbar) - 156px); min-height: 420px; overflow: hidden; border: 1px solid var(--color-ink); }
 .frame iframe { display: block; width: 860px; height: calc(100% / var(--s, 0.5)); border: 0; transform: scale(var(--s, 0.5)); transform-origin: 0 0; }
 .shead { display: flex; flex-wrap: wrap; align-items: center; margin-bottom: var(--space-sm); }
-.shead h2 { flex: 1 1 100%; }
+.shead h2 { flex: 1 0 100%; max-width: none; }
 .shead .btn:first-of-type { margin-left: calc(-1 * var(--space-md)); }
 .stack { display: grid; gap: var(--space-md); }
 .imgpanel { margin-top: var(--space-lg); padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
@@ -282,4 +282,6 @@ dialog .row { justify-content: flex-end; margin-top: var(--space-lg); }
   .add-sec { margin-left: 0; }
   .actionbar .btn.primary { flex: 1 1 100%; white-space: normal; }
   .actionbar .spacer { display: none; }
+  .pager { flex-wrap: nowrap; gap: 0; }
+  .pager button { min-width: 36px; padding-inline: var(--space-2xs); }
 }
