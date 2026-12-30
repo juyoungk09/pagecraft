@@ -1,0 +1,9 @@
+.git
+.venv
+.env
+data
+demo
+docs
+.hallmark
+**/__pycache__
+**/.hallmark

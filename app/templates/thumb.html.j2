@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1000px; height: 1000px; overflow: hidden; background: #fff;
+    font-family: Pretendard, "Malgun Gothic", sans-serif; }
+  .wrap { position: relative; width: 1000px; height: 1000px; }
+  .wrap img { width: 100%; height: 100%; display: block; }
+  .cover { object-fit: cover; }
+  .contain { object-fit: contain; padding: 90px; }
+  .badges { position: absolute; top: 40px; left: 40px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .badge { background: #141414; color: #fff; font-size: 40px; font-weight: 800; padding: 14px 26px; letter-spacing: -.01em; }
+  .badge:nth-child(2) { background: #fff; color: #141414; border: 3px solid #141414; }
+  .empty { display: grid; place-items: center; height: 100%; color: #6b6b6b; font-size: 36px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  {% if src %}<img class="{{ fit }}" src="{{ src }}" alt="">{% else %}<div class="empty">사진 없음</div>{% endif %}
+  {% if badges %}<div class="badges">{% for b in badges %}<div class="badge">{{ b }}</div>{% endfor %}</div>{% endif %}
+</div>
+</body>
+</html>

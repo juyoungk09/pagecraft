@@ -1,0 +1,21 @@
+/* PageCraft 색·글자·간격 설정. 흑백 단색. 색은 상품 사진에서만 나온다. */
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+  --text-sm: 0.9375rem; --text-md: 1.0625rem; --text-lg: 1.25rem; --text-xl: 1.5rem; --text-2xl: 2.5rem;
+  --text-display: 2.5rem; --text-section: 1.5rem; --text-title: 1.0625rem; --text-lead: 1.0625rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms; --dur-short: 220ms;
+
+  --color-paper: #ffffff; --color-paper-2: #ffffff; --color-paper-3: #f0f0f0;
+  --color-ink: #141414; --color-ink-2: #404040; --color-muted: #636363;
+  --color-rule: #dcdcdc; --color-edge: #858585;
+  --color-accent: #141414; --color-accent-deep: #3a3a3a; --color-accent-ink: #ffffff; --color-focus: #141414;
+  --color-error: #c00f1f;
+  --color-scrim: rgb(0 0 0 / 0.5);
+
+  --font-display: Pretendard, "Malgun Gothic", sans-serif; --font-body: Pretendard, "Malgun Gothic", sans-serif;
+  --display-weight: 700; --tracking-display: -0.025em;
+  --control: 44px; --topbar: 64px;
+  --container: 1440px; --gutter: 32px;
+  --z-bar: 10; --z-sticky-nav: 300; --z-toast: 500;
+}

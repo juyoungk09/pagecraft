@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PageCraft 로그인</title>
+<meta name="description" content="PageCraft에 로그인합니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="login">
+  <div class="brand">PageCraft</div>
+  <h1 id="title">로그인</h1>
+  <p class="muted" id="lead" hidden></p>
+  <form id="form" class="stack">
+    <label>이메일<input type="email" name="email" autocomplete="username" required></label>
+    <label>비밀번호<input type="password" name="password" autocomplete="current-password" required></label>
+    <p class="hint" id="pw-hint" hidden>8자 이상</p>
+    <label id="code-row" hidden>설정 코드<input type="text" name="code" autocomplete="off" inputmode="numeric"></label>
+    <p class="formerror" id="error" role="alert" hidden></p>
+    <button type="submit" class="btn primary" id="submit">로그인</button>
+  </form>
+  <button type="button" class="btn plain" id="switch" hidden></button>
+</main>
+<script src="/static/common.js"></script>
+<script src="/static/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PageCraft 관리자</title>
+<meta name="description" content="사용자, 횟수 제한, API 키를 관리합니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">PageCraft</div>
+  <a class="btn plain" href="/">상품 목록</a>
+  <span class="spacer"></span>
+</header>
+<main id="main"><div class="wrap admin">
+  <h1>관리자</h1>
+  <section>
+    <h2>사용자 <span class="muted" id="count"></span></h2>
+    <p class="hint">횟수는 매달 1일에 다시 채워집니다. 칸을 비우면 제한이 없고, 0이면 쓸 수 없습니다.</p>
+    <div id="users"></div>
+  </section>
+  <section>
+    <h2>가입과 기본 횟수</h2>
+    <form id="defaults"></form>
+  </section>
+  <section>
+    <h2>API 키</h2>
+    <p class="hint">모든 사용자의 AI 작업에 이 키가 쓰이고, 비용도 이 키로 청구됩니다. 비워 두면 지금 키를 그대로 씁니다.</p>
+    <form id="keys" class="limits">
+      <label>Claude (Anthropic) <span id="k-anthropic" class="pill"></span><input type="password" name="anthropic_key" autocomplete="off"></label>
+      <label>fal <span id="k-fal" class="pill"></span><input type="password" name="fal_key" autocomplete="off"></label>
+      <button type="submit" class="btn">키 저장</button>
+    </form>
+  </section>
+</div></main>
+<div id="toast" role="status"></div>
+<script src="/static/common.js"></script>
+<script src="/static/admin.js"></script>
+</body>
+</html>

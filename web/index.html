@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PageCraft 상세페이지 만들기</title>
+<meta name="description" content="상품 사진과 설명으로 쇼핑몰 상세페이지와 썸네일을 만드는 도구입니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">PageCraft</div>
+  <button id="btn-products" type="button" class="btn plain" hidden>상품 목록</button>
+  <div id="steps"></div>
+  <a id="link-admin" class="btn plain" href="/admin" hidden>관리자</a>
+  <button id="btn-account" type="button" class="btn plain">계정</button>
+</header>
+<main id="main"></main>
+<div id="toast" role="status"></div>
+
+<dialog id="account" aria-labelledby="account-title">
+  <h2 id="account-title">계정</h2>
+  <p class="muted" id="account-email"></p>
+  <h3>이번 달 사용량</h3>
+  <dl class="usage" id="usage"></dl>
+  <p class="hint">매달 1일에 다시 채워집니다. 실패한 작업은 세지 않습니다.</p>
+  <details><summary>비밀번호 바꾸기</summary>
+    <form id="pw-form">
+      <label>지금 비밀번호<input name="old" type="password" autocomplete="current-password" required></label>
+      <label>새 비밀번호<input name="new" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button type="submit" class="btn">바꾸기</button>
+    </form>
+  </details>
+  <div class="row">
+    <button id="logout" type="button" class="btn plain">로그아웃</button>
+    <span class="spacer"></span>
+    <button id="account-close" type="button" class="btn primary">닫기</button>
+  </div>
+</dialog>
+<script src="/static/common.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

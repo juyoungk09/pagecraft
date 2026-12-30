@@ -1,0 +1,14 @@
+# 비밀 키와 사용자 자료
+.env
+.env.*
+!.env.example
+data/
+backup.tgz
+
+# 자동으로 생기는 것
+.venv/
+__pycache__/
+*.pyc
+.hallmark/
+demo/_downloads/
+demo/output/

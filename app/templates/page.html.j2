@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>{{ card.name or product.name }}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root { --ink: #141414; --sub: #555; --line: #d9d9d9; --soft: #f3f3f3; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: #fff; }
+  body { width: 860px; margin: 0 auto; background: #fff; color: var(--ink);
+    font-family: Pretendard, "Malgun Gothic", sans-serif; word-break: keep-all;
+    -webkit-font-smoothing: antialiased; }
+  section { padding: 104px 56px; position: relative; }
+  h1 { font-size: 68px; line-height: 1.2; font-weight: 800; letter-spacing: -.035em; }
+  h2 { font-size: 48px; line-height: 1.28; font-weight: 800; letter-spacing: -.03em; }
+  h3 { font-size: 30px; line-height: 1.4; font-weight: 700; letter-spacing: -.015em; }
+  .category { font-size: 22px; color: var(--sub); margin-bottom: 16px; }
+  .sub { font-size: 26px; line-height: 1.55; color: var(--sub); margin-top: 20px; }
+  .body { font-size: 23px; line-height: 1.75; color: var(--sub); margin-top: 28px; }
+  /* 사진은 화면 끝까지 */
+  .photo { width: 860px; max-width: none; display: block; margin: 56px -56px 0; object-fit: cover; }
+
+  .hero { padding-top: 88px; padding-bottom: 0; }
+  .hero .body { padding-bottom: 88px; margin-top: 48px; }
+
+  .problem { background: var(--ink); color: #fff; }
+  .problem .sub, .problem .body, .problem .list p { color: #c4c4c4; }
+  .problem .list > div { border-color: #4a4a4a; }
+
+  /* 항목 목록: 줄로만 나눈다 */
+  .list { margin-top: 56px; }
+  .list > div { padding: 32px 0; border-top: 1px solid var(--line); }
+  .list > div:last-child { padding-bottom: 0; }
+  .list p { font-size: 23px; line-height: 1.65; color: var(--sub); margin-top: 8px; }
+  .list.numbered > div { display: grid; grid-template-columns: 112px 1fr; align-items: start; }
+  .num { font-size: 64px; line-height: 1; font-weight: 800; letter-spacing: -.04em; }
+
+  .scene { padding: 0 0 104px; }
+  .scene .photo { margin: 0; }
+  .scene .txt { padding: 56px 56px 0; }
+  .how_it_works { background: var(--soft); }
+
+  .steps { margin-top: 56px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px 20px; }
+  .st img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; background: var(--soft); margin-bottom: 20px; }
+  .st h3 { font-size: 26px; }
+  .st p { font-size: 21px; line-height: 1.6; color: var(--sub); margin-top: 6px; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 48px; font-size: 23px; border-top: 3px solid var(--ink); }
+  th, td { text-align: left; padding: 24px 16px 24px 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.5; }
+  th { width: 28%; font-weight: 700; }
+  thead th { width: auto; color: var(--sub); font-weight: 500; }
+
+  .reviews { background: var(--soft); }
+  .quotes > div { padding: 40px 0; border-top: 1px solid #c9c9c9; }
+  .quotes { margin-top: 48px; }
+  .quotes > div:last-child { padding-bottom: 0; }
+  .quotes blockquote { font-size: 32px; line-height: 1.5; font-weight: 600; letter-spacing: -.015em; }
+  .quotes p { font-size: 21px; color: var(--sub); margin-top: 14px; }
+  .rphotos { margin-top: 48px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .rphotos img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
+
+  .notice { background: var(--soft); padding-top: 72px; padding-bottom: 80px; }
+  .notice h2 { font-size: 34px; }
+  .notice ul { margin-top: 24px; padding-left: 1.1em; }
+  .notice li { font-size: 21px; line-height: 1.6; color: var(--sub); padding: 6px 0; }
+  .notice .body { font-size: 21px; }
+
+  .placeholder { margin: 56px -56px 0; height: 480px; display: grid; place-items: center; color: #6b6b6b; font-size: 24px; background: #e6e6e6; }
+  {% if not export %}
+  section::before { content: attr(data-label); position: absolute; z-index: 1; top: 20px; right: 20px; font: 600 20px/1 Pretendard, sans-serif;
+    color: #fff; background: #141414; padding: 10px 12px; }
+  {% endif %}
+</style>
+</head>
+<body>
+{% macro image(s, cls="photo") %}
+  {% if s.image_url %}<img class="{{ cls }}" src="{{ s.image_url }}" alt="">
+  {% elif s.image and s.image.needed and not export %}<div class="placeholder">이미지 생성 전</div>{% endif %}
+{% endmacro %}
+
+{% for s in sections %}
+{% set t = s.type %}
+<section class="{{ t }}" data-label="{{ loop.index }}. {{ type_labels[t] }}">
+  {% if t == "hero" %}
+    {% if card.category %}<p class="category">{{ card.category }}</p>{% endif %}
+    <h1>{{ s.title | nl2br }}</h1>
+    {% if s.subtitle %}<p class="sub">{{ s.subtitle | nl2br }}</p>{% endif %}
+    {% if s.image_url %}{{ image(s) }}{% elif hero_fallback %}<img class="photo" src="{{ hero_fallback }}" alt="">{% else %}{{ image(s) }}{% endif %}
+    {% if s.body %}<p class="body">{{ s.body | nl2br }}</p>{% endif %}
+
+  {% elif t == "problem" %}
+    <h2>{{ s.title | nl2br }}</h2>
+    {% if s.subtitle %}<p class="sub">{{ s.subtitle | nl2br }}</p>{% endif %}
+    {{ image(s) }}
+    <div class="list">
+      {% for it in s["items"] %}
+      <div><h3>{{ it.title }}</h3>{% if it.detail %}<p>{{ it.detail }}</p>{% endif %}</div>
+      {% endfor %}
+    </div>
+    {% if s.body %}<p class="body">{{ s.body | nl2br }}</p>{% endif %}
+
+  {% elif t == "benefits" %}
+    <h2>{{ s.title | nl2br }}</h2>
+    {% if s.subtitle %}<p class="sub">{{ s.subtitle | nl2br }}</p>{% endif %}
+    {{ image(s) }}
+    <div class="list">
+      {% for it in s["items"] %}
+      <div><h3>{{ it.title }}</h3>{% if it.detail %}<p>{{ it.detail }}</p>{% endif %}</div>
+      {% endfor %}
+    </div>
+
+  {% elif t == "scene" %}
+    {{ image(s) }}
+    <div class="txt">
+      <h2>{{ s.title | nl2br }}</h2>
+      {% if s.subtitle %}<p class="sub">{{ s.subtitle | nl2br }}</p>{% endif %}
+      {% if s.body %}<p class="body">{{ s.body | nl2br }}</p>{% endif %}
+    </div>
+
+  {% elif t == "how_it_works" %}
+    <h2>{{ s.title | nl2br }}</h2>
+    {% if s.subtitle %}<p class="sub">{{ s.subtitle | nl2br }}</p>{% endif %}
+    {{ image(s) }}
+    <div class="list numbered">
+      {% for it in s["items"] %}
+      <div><div class="num">{{ loop.index }}</div><div><h3>{{ it.title }}</h3>{% if it.detail %}<p>{{ it.detail }}</p>{% endif %}</div></div>
+      {% endfor %}
+    </div>
+
+  {% elif t == "install_steps" %}
+    <h2>{{ s.title | nl2br }}</h2>
+    {% if s.subtitle %}<p class="sub">{{ s.subtitle | nl2br }}</p>{% endif %}
+    <div class="{% if step_photos %}steps{% else %}list numbered{% endif %}">
+      {% for it in s["items"] %}
+      {% if step_photos %}<div class="st">
+        {% if step_photos[loop.index0] %}<img src="{{ step_photos[loop.index0] }}" alt="">{% else %}<img alt="">{% endif %}
+        <h3>{{ loop.index }}. {{ it.title }}</h3>{% if it.detail %}<p>{{ it.detail }}</p>{% endif %}
+      </div>{% else %}<div><div class="num">{{ loop.index }}</div><div><h3>{{ it.title }}</h3>{% if it.detail %}<p>{{ it.detail }}</p>{% endif %}</div></div>{% endif %}
+      {% endfor %}
+    </div>
+
+  {% elif t == "specs" %}
+    <h2>{{ s.title or "제품 정보" }}</h2>
+    <table>
+      {% if card.name %}<tr><th>상품명</th><td>{{ card.name }}</td></tr>{% endif %}
+      {% for r in card.specs or [] %}<tr><th>{{ r.label }}</th><td>{{ r.value }}</td></tr>{% endfor %}
+      {% if card.materials %}<tr><th>소재</th><td>{{ card.materials | join(", ") }}</td></tr>{% endif %}
+      {% if card.package_contents %}<tr><th>구성</th><td>{{ card.package_contents | join(", ") }}</td></tr>{% endif %}
+    </table>
+
+  {% elif t == "sizes" %}
+    <h2>{{ s.title or "사이즈 안내" }}</h2>
+    {% if s.subtitle %}<p class="sub">{{ s.subtitle | nl2br }}</p>{% endif %}
+    <table>
+      <thead><tr><th>옵션</th><th>사이즈</th><th>참고</th></tr></thead>
+      {% for r in card.size_options or [] %}<tr><td><b>{{ r.name }}</b></td><td>{{ r.size }}</td><td>{{ r.note }}</td></tr>{% endfor %}
+    </table>
+    {% if s.body %}<p class="body">{{ s.body | nl2br }}</p>{% endif %}
+
+  {% elif t == "reviews" %}
+    <h2>{{ s.title | nl2br }}</h2>
+    {% if s.subtitle %}<p class="sub">{{ s.subtitle | nl2br }}</p>{% endif %}
+    {% if review_photos %}<div class="rphotos">{% for p in review_photos[:6] %}<img src="{{ p }}" alt="">{% endfor %}</div>{% endif %}
+    <div class="quotes">
+      {% for r in card.review_highlights or [] %}
+      <div><blockquote>“{{ r.quote }}”</blockquote>{% if r.point %}<p>{{ r.point }}</p>{% endif %}</div>
+      {% endfor %}
+    </div>
+
+  {% elif t == "faq" %}
+    <h2>{{ s.title or "자주 묻는 질문" }}</h2>
+    <div class="list">
+    {% for it in s["items"] %}
+      <div><h3>{{ it.title }}</h3><p>{{ it.detail }}</p></div>
+    {% endfor %}
+    </div>
+
+  {% elif t == "notice" %}
+    <h2>{{ s.title or "구매 전 확인해 주세요" }}</h2>
+    <ul>
+      {% for c in card.cautions or [] %}<li>{{ c }}</li>{% endfor %}
+      {% for it in s["items"] %}<li>{{ it.title }}{% if it.detail %}: {{ it.detail }}{% endif %}</li>{% endfor %}
+    </ul>
+    {% if s.body %}<p class="body">{{ s.body | nl2br }}</p>{% endif %}
+  {% endif %}
+</section>
+{% endfor %}
+</body>
+</html>
