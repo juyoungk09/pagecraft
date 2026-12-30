@@ -1,7 +1,8 @@
 "use strict";
 
 const STATUS = { pending: "승인 대기", active: "사용 중", blocked: "중지됨" };
-let A = null;
+const PAGE_SIZE = 10;
+let A = null, page = 1;
 
 const limitInputs = (limits, used) => Object.entries(A.kinds).map(([k, { label, unit }]) => `<label>${label}
   <input type="number" min="0" max="1000000" step="1" name="${k}" value="${limits[k] ?? ""}" placeholder="제한 없음">
@@ -29,7 +30,7 @@ async function load() {
   A = await api("GET", "/api/admin");
   const waiting = A.users.filter((u) => u.status === "pending").length;
   $("#count").textContent = `${A.users.length}명${waiting ? `, 승인 대기 ${waiting}명` : ""}`;
-  $("#users").innerHTML = A.users.map(userHTML).join("");
+  renderUsers();
   $("#defaults").innerHTML = `<label class="mode">가입 방식<select name="signup">
       <option value="approve">가입하면 관리자가 승인</option><option value="open">누구나 바로 사용</option><option value="closed">가입 받지 않음</option></select></label>
     <p class="hint">새로 가입하는 사람이 한 달에 쓸 수 있는 횟수입니다. 이미 가입한 사람은 바뀌지 않습니다.</p>
@@ -40,7 +41,14 @@ async function load() {
     el.textContent = A.keys[k] ? "저장됨" : "없음";
     el.className = "pill " + (A.keys[k] ? "ok" : "no");
   }
+}
+
+function renderUsers() {
+  const pages = pageCount(A.users.length, PAGE_SIZE);
+  page = Math.min(page, pages);
+  $("#users").innerHTML = A.users.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(userHTML).join("") + pagerHTML(page, pages, "사용자 목록 페이지");
   $$(".user").forEach(bindUser);
+  bindPager((to) => { page = to; renderUsers(); $("#users").scrollIntoView({ block: "start" }); });
 }
 
 function bindUser(form) {
@@ -48,7 +56,9 @@ function bindUser(form) {
   form.onsubmit = (e) => {
     e.preventDefault();
     guard(async () => {
-      await api("PATCH", `/api/admin/users/${u.id}`, { limits: readLimits(form) });
+      const limits = readLimits(form);
+      await api("PATCH", `/api/admin/users/${u.id}`, { limits });
+      u.limits = limits; // 페이지를 옮겼다 와도 저장한 값이 보이게
       toast("횟수를 저장했습니다.");
     });
   };

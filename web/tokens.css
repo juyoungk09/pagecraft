@@ -1,8 +1,8 @@
 /* PageCraft 색·글자·간격 설정. 흑백 단색. 색은 상품 사진에서만 나온다. */
 :root {
-  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
-  --text-sm: 0.9375rem; --text-md: 1.0625rem; --text-lg: 1.25rem; --text-xl: 1.5rem; --text-2xl: 2.5rem;
-  --text-display: 2.5rem; --text-section: 1.5rem; --text-title: 1.0625rem; --text-lead: 1.0625rem;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 22px; --space-xl: 34px; --space-2xl: 54px; --space-3xl: 84px;
+  --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.125rem; --text-xl: 1.375rem; --text-2xl: 2.125rem;
+  --text-display: 2.125rem; --text-section: 1.375rem; --text-title: 1rem; --text-lead: 1rem;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-micro: 120ms; --dur-short: 220ms;
 
@@ -15,7 +15,9 @@
 
   --font-display: Pretendard, "Malgun Gothic", sans-serif; --font-body: Pretendard, "Malgun Gothic", sans-serif;
   --display-weight: 700; --tracking-display: -0.025em;
-  --control: 44px; --topbar: 64px;
+  --control: 40px; --topbar: 58px;
   --container: 1440px; --gutter: 32px;
   --z-bar: 10; --z-sticky-nav: 300; --z-toast: 500;
 }
+/* 손가락으로 누르는 기기에서는 버튼을 줄이지 않는다 */
+@media (pointer: coarse), (max-width: 40rem) { :root { --control: 44px; } }

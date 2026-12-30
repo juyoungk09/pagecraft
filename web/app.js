@@ -1,6 +1,7 @@
 "use strict";
 
-const S = { me: null, picking: null, settings: null, products: [], p: null, step: 1, jobs: {}, poll: null, saveTimer: null, dirty: false, saving: null, sec: null };
+const PAGE_SIZE = 12;
+const S = { page: 1, me: null, picking: null, settings: null, products: [], p: null, step: 1, jobs: {}, poll: null, saveTimer: null, dirty: false, saving: null, sec: null };
 const won = (n) => `약 ${Math.round(n).toLocaleString()}원`;
 const fileUrl = (rel) => `/files/products/${S.p.id}/${rel}`;
 
@@ -18,18 +19,21 @@ async function loadProducts() { S.products = await api("GET", "/api/products"); 
 // 첫 화면: 상품 사진 목록. S.picking이 있으면 여러 개를 골라 삭제하는 중
 function renderHome() {
   const k = S.settings.keys, n = S.products.length, picking = S.picking;
+  const pages = pageCount(n, PAGE_SIZE);
+  S.page = Math.min(S.page, pages);
+  const shown = S.products.slice((S.page - 1) * PAGE_SIZE, S.page * PAGE_SIZE);
   $("#main").innerHTML = `<div class="wrap"><div class="home">
-    <div class="home-head"><h1>${n ? "상품" : "상세페이지 만들기"}</h1>
+    <div class="home-head"><h1>${n ? `상품 <span class="muted">${n}</span>` : "상세페이지 만들기"}</h1>
       ${n && !picking ? `<button type="button" class="btn" id="pick-start">선택</button>` : ""}</div>
     ${!k.anthropic || !k.fal ? `<div class="notice">${S.me.role === "admin" ? `먼저 <a href="/admin">관리자 페이지</a>에서 API 키를 넣어 주세요.` : "AI 연결을 준비하고 있습니다. 사진과 설명은 미리 올릴 수 있습니다."}</div>` : ""}
     ${picking ? "" : `<form class="new-product" id="new-product">
       <input type="text" name="name" placeholder="새 상품 이름" aria-label="새 상품 이름" autocomplete="off" maxlength="100" required>
       <button type="submit" class="btn primary">추가</button>
     </form>`}
-    ${n ? `<ul class="plist ${picking ? "picking" : ""}">${S.products.map((p) => `<li><button type="button" data-id="${p.id}" ${picking ? `aria-pressed="${picking.has(p.id)}"` : ""}>
+    ${n ? `<ul class="plist ${picking ? "picking" : ""}">${shown.map((p) => `<li><button type="button" data-id="${p.id}" ${picking ? `aria-pressed="${picking.has(p.id)}"` : ""}>
       ${p.cover ? `<img src="/files/products/${p.id}/${esc(p.cover)}" alt="" loading="lazy">` : `<span class="none">사진 없음</span>`}
       ${picking ? `<span class="mark">${icon("check")}</span>` : ""}
-      <span class="name">${esc(p.name)}</span></button></li>`).join("")}</ul>`
+      <span class="name">${esc(p.name)}</span></button></li>`).join("")}</ul>${pagerHTML(S.page, pages, "상품 목록 페이지")}`
     : `<ol class="order"><li>상품 사진, 도안, 리뷰 사진과 설명 올리기</li><li>AI가 정리한 상품 정보 확인·수정</li>
       <li>상세페이지 문구와 연출 사진 다듬기</li><li>쇼핑몰에 올릴 이미지로 저장</li></ol>`}
   </div>
@@ -38,11 +42,13 @@ function renderHome() {
       <span class="spacer"></span>
       <button type="button" class="btn" id="pick-end">취소</button>
       <button type="button" class="btn primary bad" id="pick-delete">삭제</button></div>` : ""}</div>`;
-  if (picking) { bindPicking(); return; }
+  bindPager((to) => { S.page = to; renderHome(); scroller().scrollTop = 0; });
+  if (picking) { bindPicking(shown.map((p) => p.id), pages); return; }
   $("#new-product").onsubmit = (e) => {
     e.preventDefault();
     guard(async () => {
       const p = await api("POST", "/api/products", { name: $("#new-product input").value.trim() });
+      S.page = 1; // 새 상품은 맨 앞에 온다
       await openProduct(p.id, 1);
     });
   };
@@ -50,12 +56,13 @@ function renderHome() {
   $$(".plist button").forEach((b) => (b.onclick = () => guard(() => openProduct(b.dataset.id))));
 }
 
-function bindPicking() {
-  const picked = S.picking, all = S.products.map((p) => p.id);
+// 고른 상품은 페이지를 옮겨도 유지된다. ids는 지금 페이지에 보이는 상품
+function bindPicking(ids, pages) {
+  const picked = S.picking, full = () => ids.every((id) => picked.has(id));
   const paint = () => {
     $$(".plist button").forEach((b) => b.setAttribute("aria-pressed", String(picked.has(b.dataset.id))));
     $("#pick-count").textContent = `${picked.size}개 선택`;
-    $("#pick-all").textContent = picked.size === all.length ? "모두 해제" : "모두 선택";
+    $("#pick-all").textContent = (pages > 1 ? "이 페이지 " : "") + (full() ? "모두 해제" : "모두 선택");
     $("#pick-delete").disabled = !picked.size;
   };
   const end = () => { S.picking = null; renderHome(); $("#pick-start")?.focus(); };
@@ -64,7 +71,8 @@ function bindPicking() {
     paint();
   }));
   $("#pick-all").onclick = () => {
-    if (picked.size === all.length) picked.clear(); else all.forEach((id) => picked.add(id));
+    const off = full();
+    ids.forEach((id) => (off ? picked.delete(id) : picked.add(id)));
     paint();
   };
   $("#pick-end").onclick = end;

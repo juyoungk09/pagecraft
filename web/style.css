@@ -64,9 +64,9 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 /* 첫 화면: 상품 사진 목록 */
 .home { padding-block: var(--space-xl) var(--space-3xl); }
 .new-product { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: var(--space-lg); }
-.new-product input[type=text] { min-height: 64px; padding-inline: var(--space-md); border-color: var(--color-ink); font-size: var(--text-xl); }
+.new-product input[type=text] { min-height: 56px; padding-inline: var(--space-md); border-color: var(--color-ink); font-size: var(--text-xl); }
 .new-product .btn { min-width: 120px; }
-.plist { list-style: none; margin: var(--space-xl) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 44%), 1fr)); gap: var(--space-xl) var(--space-md); }
+.plist { list-style: none; margin: var(--space-xl) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 44%), 1fr)); gap: var(--space-xl) var(--space-md); }
 .plist button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .plist img, .plist .none { display: grid; place-items: center; width: 100%; aspect-ratio: 1; margin-bottom: var(--space-sm); object-fit: cover; background: var(--color-paper-3); color: var(--color-muted); font-weight: 400; }
 .plist button:hover .name { text-decoration: underline; text-underline-offset: 0.2em; }
@@ -82,6 +82,12 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .wrap > .home { flex: 1; }
 .btn.primary.bad { border-color: var(--color-error); background: var(--color-error); }
 .btn.primary.bad:hover { border-color: var(--color-ink); background: var(--color-ink); }
+.pager { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-2xs); margin-top: var(--space-xl); }
+.pager button { min-width: var(--control); min-height: var(--control); padding: 0 var(--space-xs); border: 0; background: none; color: var(--color-muted); font-variant-numeric: tabular-nums; cursor: pointer; }
+.pager button:hover:not(:disabled) { color: var(--color-ink); text-decoration: underline; text-underline-offset: 0.3em; }
+.pager button:active:not(:disabled) { transform: translateY(1px); }
+.pager button:disabled { opacity: 0.4; cursor: not-allowed; }
+.pager [aria-current] { color: var(--color-ink); font-weight: 800; box-shadow: inset 0 -3px 0 var(--color-ink); }
 .order { max-width: 44rem; margin: var(--space-xl) 0 0; padding-left: 1.5em; font-size: var(--text-lg); }
 .order li + li { margin-top: var(--space-sm); }
 
@@ -92,7 +98,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 
 /* 다음에 누를 것: 항상 화면 아래 오른쪽 */
 .actionbar { position: sticky; bottom: 0; z-index: var(--z-bar); display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); margin-inline: calc(-1 * var(--inset)); padding: var(--space-sm) var(--inset); background: var(--color-paper); border-top: 1px solid var(--color-ink); }
-.actionbar .btn.primary { min-height: 48px; padding-inline: var(--space-lg); }
+.actionbar .btn.primary { min-height: 44px; padding-inline: var(--space-lg); }
 #save-state { font-size: var(--text-sm); color: var(--color-muted); }
 #save-state.bad { color: var(--color-error); font-weight: 600; }
 

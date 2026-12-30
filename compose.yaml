@@ -12,12 +12,5 @@ services:
       PAGECRAFT_SETUP_CODE: ${PAGECRAFT_SETUP_CODE:-}
     ports: ["127.0.0.1:${PAGECRAFT_HOST_PORT:-8760}:8760"] # 서버 안에서만 열린다
     volumes: ["data:/data"]
-  tunnel: # 서버에 cloudflared가 이미 돌고 있으면 필요 없다
-    image: cloudflare/cloudflared:latest
-    profiles: [tunnel]
-    restart: unless-stopped
-    command: tunnel --no-autoupdate run
-    environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
 volumes:
   data:
