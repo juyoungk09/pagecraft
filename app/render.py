@@ -15,7 +15,8 @@ TYPE_LABELS = {
     "how_it_works": "작동 원리", "install_steps": "설치·사용 방법", "specs": "제품 정보",
     "sizes": "사이즈", "reviews": "후기", "faq": "자주 묻는 질문", "notice": "주의사항",
 }
-SPLIT_MAX_H = 2400  # 쇼핑몰 업로드용 분할 기준 높이(px)
+# 상세페이지를 나누는 기준 높이(px). 섹션 중간은 자르지 않는다. 1이면 섹션마다, None이면 나누지 않는다
+SPLITS = {"1200": 1200, "2400": 2400, "4000": 4000, "section": 1, "none": None}
 
 _env = Environment(loader=FileSystemLoader(config.TEMPLATE_DIR), autoescape=select_autoescape(["html", "j2"]))
 _env.filters["nl2br"] = lambda s: Markup("<br>".join(str(escape(x)) for x in (s or "").split("\n")))
@@ -76,13 +77,13 @@ def _launch(p):
     raise RuntimeError("이미지 저장에 필요한 브라우저(Edge/Chrome)를 찾지 못했습니다.")
 
 
-def _split_points(bounds: list[list[float]], total_h: int) -> list[int]:
-    """섹션 경계에서만 자르되, 한 조각이 SPLIT_MAX_H를 넘지 않게."""
+def _split_points(bounds: list[list[float]], total_h: int, max_h: int) -> list[int]:
+    """섹션 경계에서만 자르되, 한 조각이 max_h를 넘지 않게(한 섹션이 더 길면 그대로 둔다)."""
     cuts, start = [0], 0
     ends = [int(b[1]) for b in bounds]
     for i, end in enumerate(ends):
         nxt = ends[i + 1] if i + 1 < len(ends) else None
-        if nxt is not None and nxt - start > SPLIT_MAX_H and end > start:
+        if nxt is not None and nxt - start > max_h and end > start:
             cuts.append(end)
             start = end
     cuts.append(total_h)
@@ -157,7 +158,11 @@ def _export(pid: str) -> list[str]:
 
     files: list[str] = []
     im = Image.open(full_png).convert("RGB")
-    cuts = _split_points(bounds, im.height)
+    split = SPLITS.get(product.get("split"), 2400)
+    if split is None and im.height >= 65000:
+        full_png.unlink(missing_ok=True)
+        raise RuntimeError("상세페이지가 너무 길어 한 장으로 저장할 수 없습니다. 나눠서 저장해 주세요.")
+    cuts = _split_points(bounds, im.height, split) if split else [0]
     for i in range(len(cuts) - 1):
         part = im.crop((0, cuts[i], im.width, cuts[i + 1]))
         name = f"상세페이지_{i + 1:02d}.jpg"

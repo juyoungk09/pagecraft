@@ -7,7 +7,7 @@ from pathlib import Path
 import anthropic
 from PIL import Image, ImageOps
 
-from . import config
+from . import config, storage
 
 # ---------- JSON 스키마 ----------
 
@@ -44,6 +44,20 @@ CARD_SCHEMA = _obj({
 SECTION_TYPES = ["hero", "problem", "benefits", "scene", "how_it_works", "install_steps",
                  "specs", "sizes", "reviews", "faq", "notice"]
 
+PHOTO_SECTIONS = ("hero", "problem", "benefits", "scene", "how_it_works")  # 큰 사진이 들어가는 섹션
+
+SCENES_SCHEMA = _obj({"scenes": _arr(_obj({
+    "label": S,
+    "prompt": S,
+    "aspect_ratio": {"type": "string", "enum": ["4:3", "1:1", "3:4"]},
+}))})
+
+COMPARE_SCHEMA = _obj({"results": _arr(_obj({
+    "photo": {"type": "integer"},
+    "match": {"type": "string", "enum": ["same", "minor", "different"]},
+    "issues": _arr(S),
+}))})
+
 PAGE_SCHEMA = _obj({
     "thumbnail_badges": _arr(S),
     "sections": _arr(_obj({
@@ -54,6 +68,7 @@ PAGE_SCHEMA = _obj({
         "items": _arr(PAIR),
         "image": _obj({
             "needed": {"type": "boolean"},
+            "photo": {"type": "integer"},
             "engine": {"type": "string", "enum": ["nano_banana", "flux_kontext"]},
             "prompt": S,
             "use_room_photo": {"type": "boolean"},
@@ -102,6 +117,37 @@ PLAN_SYSTEM = """너는 한국 온라인 쇼핑몰 상세페이지 기획자이�
 - 판매자가 공간 사진을 줬고 그 공간이 장면에 맞으면 use_room_photo=true.
 - engine은 기본 nano_banana. image.needed가 false여도 prompt는 빈 문자열로 둔다.
 - thumbnail_badges: 썸네일에 올릴 짧은 배지 문구 0~3개(각 8자 이내, 과장 금지)."""
+
+
+PHOTO_RULES = """
+
+이번에는 판매자가 고른 홍보 사진이 있다. 위의 이미지 규칙 대신 아래를 따른다.
+- [홍보 사진 N]을 직접 보고, 그 사진에 실제로 보이는 장면에 맞춰 섹션 순서와 문구를 쓴다. 사진에 없는 것을 보인다고 쓰지 않는다.
+- image.photo에 쓸 사진 번호 N을 넣는다. 사진이 없는 섹션은 0. 같은 사진을 두 번 쓰지 않는다.
+- 사진은 hero, problem, benefits, scene, how_it_works 섹션에만 넣는다. 상품이 가장 잘 보이는 사진을 hero에 쓴다.
+- 고른 사진은 되도록 모두 쓴다. 섹션이 모자라면 scene 섹션을 더 만든다(이때는 섹션 14개까지 가능).
+- image.needed는 모두 false, image.prompt는 빈 문자열로 둔다."""
+
+SCENE_SYSTEM = """너는 한국 온라인 쇼핑몰의 상품 사진을 기획하는 사진 감독이다.
+상품 사진과 상품 정보를 보고, 서로 다른 홍보 사진 장면을 요청한 수만큼 만든다.
+
+규칙
+- 장면마다 거리(전체, 중간, 가까이), 각도, 시간대, 쓰는 순간을 다르게 한다. 첫 장면은 상품 전체가 잘 보이게 한다.
+- 상품을 실제로 쓰는 자연스러운 상황만 만든다. 상품 정보에 없는 기능이나 효과를 보여주지 않는다.
+- 상품 크기가 주변 물건과 맞아야 한다.
+- 장면마다 쓸 배경 사진이 정해져 있으면 그 공간에 실제로 있는 것만으로 장면을 만든다.
+- 판매자가 정한 상품 위치와 사람 설정을 지킨다.
+- label: 한국어 12자 이내의 장면 이름.
+- prompt: 영어 2~3문장. 장소, 상품 위치, 구도, 빛만 쓴다. 상품 외형은 묘사하지 말고 "the product"라고만 쓴다. 화면 속 글자는 넣지 않는다."""
+
+COMPARE_SYSTEM = """너는 쇼핑몰 상품 사진 검수자다. [원본]은 실제 상품이고, [사진 N]은 AI가 만든 사진이다.
+사진마다 상품이 원본과 같은지 비교한다.
+
+- 모양, 색, 재질, 부품 수와 위치, 무늬, 비율, 주변과 비교한 크기를 본다. 배경, 조명, 각도 차이는 무시한다.
+- same: 다른 점을 찾지 못함. minor: 자세히 봐야 아는 차이. different: 손님이 다른 상품으로 볼 수 있는 차이.
+- 잘 보이지 않아 확신할 수 없으면 same으로 하지 말고 minor로 하고, 무엇을 확인해야 하는지 쓴다.
+- 손가락이나 물건이 이상하게 그려졌으면 그것도 쓴다.
+- issues: 다른 점을 한국어로 짧게, 사진마다 3개까지. 같으면 빈 배열."""
 
 
 # ---------- 호출 ----------
@@ -170,6 +216,10 @@ def plan(pdir: Path, product: dict) -> dict:
     for f in [f for f in product["files"] if f["kind"] == "product"][:2]:
         content.append(_image_block(pdir / f["path"], 1024))
     kinds = {k: sum(1 for f in product["files"] if f["kind"] == k) for k in ("room", "step", "review")}
+    shots = storage.kept_shots(product)[: config.SHOTS_PER_RUN]
+    for i, s in enumerate(shots, 1):
+        content.append({"type": "text", "text": f"[홍보 사진 {i}] {s['label']}"})
+        content.append(_image_block(pdir / s["path"], 1024))
     content.append({
         "type": "text",
         "text": (
@@ -181,7 +231,11 @@ def plan(pdir: Path, product: dict) -> dict:
         ),
     })
     system = PLAN_SYSTEM.replace("{max_images}", str(config.MAX_AI_IMAGES))
-    page = _call(system, content, PAGE_SCHEMA)
+    page = _call(system + (PHOTO_RULES if shots else ""), content, PAGE_SCHEMA)
+    if shots:
+        return _place_shots(page, shots)
+    for s in page["sections"]:
+        s["image"].pop("photo", None)
     # AI 이미지 개수 상한 강제
     used = 0
     for s in page["sections"]:
@@ -191,3 +245,58 @@ def plan(pdir: Path, product: dict) -> dict:
             if used > config.MAX_AI_IMAGES:
                 img["needed"] = False
     return page
+
+
+def _place_shots(page: dict, shots: list[dict]) -> dict:
+    """AI가 적은 사진 번호를 실제 파일로 바꾼다. 없는 번호와 겹치는 번호는 버린다."""
+    used = set()
+    for s in page["sections"]:
+        img, n = s["image"], s["image"].pop("photo", 0)
+        ok = s["type"] in PHOTO_SECTIONS and 1 <= n <= len(shots) and n not in used
+        img["needed"] = ok
+        img["prompt"] = ""
+        img["selected"] = shots[n - 1]["path"] if ok else None
+        if ok:
+            used.add(n)
+    return page
+
+
+PEOPLE_KO = {"none": "사람 없음", "hand": "손만 나옴", "person": "사람 한 명이 나옴"}
+
+
+def scenes(pdir: Path, product: dict, rooms: list[dict], n: int, people: str, place: str, words_only: bool = False) -> list[dict]:
+    """홍보 사진 n장의 장면. 배경 사진이 있으면 k번째 장면은 rooms[k % len(rooms)]를 쓴다.
+    words_only: 사진을 만드는 모델이 배경 사진을 보지 못하므로 글로 묘사한다."""
+    content: list = []
+    for f in storage.refs_of(product, 4):
+        content.append({"type": "text", "text": "[도안]" if f["kind"] == "drawing" else "[상품]"})
+        content.append(_image_block(pdir / f["path"], 1024))
+    for i, r in enumerate(rooms, 1):
+        content.append({"type": "text", "text": f"[배경 {i}]"})
+        content.append(_image_block(pdir / r["path"], 1024))
+    order = ", ".join(f"장면 {k + 1}은 배경 {k % len(rooms) + 1}" for k in range(n)) if rooms else "배경 사진 없음. 한국 가정집에 어울리는 곳으로 정한다"
+    if rooms and words_only:
+        order += ". 사진을 만드는 AI는 배경 사진을 볼 수 없다. prompt에 그 공간의 가구, 색, 재질, 창과 빛을 구체적으로 묘사한다"
+    content.append({"type": "text", "text": (
+        f"장면 수: {n}\n배경: {order}\n사람: {PEOPLE_KO[people]}\n상품 위치: {place or '알아서 정한다'}\n\n"
+        f"상품 정보:\n{json.dumps(product['card'], ensure_ascii=False)}"
+    )})
+    out = _call(SCENE_SYSTEM, content, SCENES_SCHEMA)["scenes"]
+    if not out:
+        raise RuntimeError("장면을 정하지 못했습니다. 다시 시도해 주세요.")
+    return [out[k % len(out)] for k in range(n)]
+
+
+def compare(pdir: Path, product: dict, paths: list[str]) -> list[dict]:
+    """만든 사진 속 상품을 원본과 비교한다. paths와 같은 순서로 돌려준다."""
+    content: list = []
+    for f in storage.refs_of(product, 4):
+        content.append({"type": "text", "text": "[원본 도안]" if f["kind"] == "drawing" else "[원본]"})
+        content.append(_image_block(pdir / f["path"]))
+    for i, p in enumerate(paths, 1):
+        content.append({"type": "text", "text": f"[사진 {i}]"})
+        content.append(_image_block(pdir / p))
+    content.append({"type": "text", "text": f"사진 {len(paths)}장을 모두 비교해 주세요."})
+    got = {r["photo"]: r for r in _call(COMPARE_SYSTEM, content, COMPARE_SCHEMA)["results"]}
+    none = {"match": "unknown", "issues": []}
+    return [{"match": got[i]["match"], "issues": got[i]["issues"][:3]} if i in got else none for i in range(1, len(paths) + 1)]

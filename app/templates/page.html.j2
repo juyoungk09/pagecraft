@@ -5,7 +5,7 @@
 <title>{{ card.name or product.name }}</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
-  :root { --ink: #141414; --sub: #555; --line: #d9d9d9; --soft: #f3f3f3; }
+  :root { --primary: #0046c8; --secondary: #d5e4fe; --tertiary: #f0f5fe; --ink: #11161f; --sub: #545e6f; --line: #d9dee8; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { background: #fff; }
   body { width: 860px; margin: 0 auto; background: #fff; color: var(--ink);
@@ -24,9 +24,10 @@
   .hero { padding-top: 88px; padding-bottom: 0; }
   .hero .body { padding-bottom: 88px; margin-top: 48px; }
 
-  .problem { background: var(--ink); color: #fff; }
-  .problem .sub, .problem .body, .problem .list p { color: #c4c4c4; }
-  .problem .list > div { border-color: #4a4a4a; }
+  .problem { background: var(--primary); color: #fff; }
+  .problem .sub, .problem .body, .problem .list p { color: var(--secondary); }
+  .problem .list > div { border-color: #4a7ade; }
+  .problem .num { color: #fff; }
 
   /* 항목 목록: 줄로만 나눈다 */
   .list { margin-top: 56px; }
@@ -34,25 +35,25 @@
   .list > div:last-child { padding-bottom: 0; }
   .list p { font-size: 23px; line-height: 1.65; color: var(--sub); margin-top: 8px; }
   .list.numbered > div { display: grid; grid-template-columns: 112px 1fr; align-items: start; }
-  .num { font-size: 64px; line-height: 1; font-weight: 800; letter-spacing: -.04em; }
+  .num { color: var(--primary); font-size: 64px; line-height: 1; font-weight: 800; letter-spacing: -.04em; }
 
   .scene { padding: 0 0 104px; }
   .scene .photo { margin: 0; }
   .scene .txt { padding: 56px 56px 0; }
-  .how_it_works { background: var(--soft); }
+  .how_it_works { background: var(--tertiary); }
 
   .steps { margin-top: 56px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px 20px; }
-  .st img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; background: var(--soft); margin-bottom: 20px; }
+  .st img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; background: var(--tertiary); margin-bottom: 20px; }
   .st h3 { font-size: 26px; }
   .st p { font-size: 21px; line-height: 1.6; color: var(--sub); margin-top: 6px; }
 
-  table { width: 100%; border-collapse: collapse; margin-top: 48px; font-size: 23px; border-top: 3px solid var(--ink); }
+  table { width: 100%; border-collapse: collapse; margin-top: 48px; font-size: 23px; border-top: 1px solid var(--line); }
   th, td { text-align: left; padding: 24px 16px 24px 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.5; }
   th { width: 28%; font-weight: 700; }
   thead th { width: auto; color: var(--sub); font-weight: 500; }
 
-  .reviews { background: var(--soft); }
-  .quotes > div { padding: 40px 0; border-top: 1px solid #c9c9c9; }
+  .reviews { background: var(--tertiary); }
+  .quotes > div { padding: 40px 0; border-top: 1px solid var(--line); }
   .quotes { margin-top: 48px; }
   .quotes > div:last-child { padding-bottom: 0; }
   .quotes blockquote { font-size: 32px; line-height: 1.5; font-weight: 600; letter-spacing: -.015em; }
@@ -60,16 +61,16 @@
   .rphotos { margin-top: 48px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .rphotos img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
 
-  .notice { background: var(--soft); padding-top: 72px; padding-bottom: 80px; }
+  .notice { background: var(--tertiary); padding-top: 72px; padding-bottom: 80px; }
   .notice h2 { font-size: 34px; }
   .notice ul { margin-top: 24px; padding-left: 1.1em; }
   .notice li { font-size: 21px; line-height: 1.6; color: var(--sub); padding: 6px 0; }
   .notice .body { font-size: 21px; }
 
-  .placeholder { margin: 56px -56px 0; height: 480px; display: grid; place-items: center; color: #6b6b6b; font-size: 24px; background: #e6e6e6; }
+  .placeholder { margin: 56px -56px 0; height: 480px; display: grid; place-items: center; color: var(--sub); font-size: 24px; background: var(--tertiary); }
   {% if not export %}
   section::before { content: attr(data-label); position: absolute; z-index: 1; top: 20px; right: 20px; font: 600 20px/1 Pretendard, sans-serif;
-    color: #fff; background: #141414; padding: 10px 12px; }
+    color: #fff; background: var(--primary); padding: 10px 12px; }
   {% endif %}
 </style>
 </head>

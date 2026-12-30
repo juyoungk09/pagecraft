@@ -1,7 +1,9 @@
 "use strict";
 
 const PAGE_SIZE = 12;
-const S = { page: 1, me: null, picking: null, settings: null, products: [], p: null, step: 1, jobs: {}, poll: null, saveTimer: null, dirty: false, saving: null, sec: null };
+const S = { page: 1, me: null, picking: null, settings: null, products: [], p: null, step: 1, jobs: {}, poll: null, saveTimer: null, dirty: false, saving: null, sec: null, shot: null };
+// 홍보 사진 설정. off는 쓰지 않기로 한 배경 사진
+const newShot = () => ({ count: 4, people: "none", place: "", engine: S.p?.lora?.status === "ready" ? "flux_lora" : "nano_banana", off: new Set() });
 const won = (n) => `약 ${Math.round(n).toLocaleString()}원`;
 const fileUrl = (rel) => `/files/products/${S.p.id}/${rel}`;
 
@@ -99,7 +101,8 @@ async function openProduct(id, step) {
   if (!(await flushSave())) return;
   S.p = await api("GET", `/api/products/${id}`);
   S.picking = null;
-  S.step = step || (S.p.page ? 3 : S.p.card ? 2 : 1);
+  S.step = step || (S.p.page ? 4 : (S.p.shots || []).length ? 3 : S.p.card ? 2 : 1);
+  S.shot = newShot();
   S.jobs = {};
   S.sec = null;
   renderMain();
@@ -151,8 +154,9 @@ function renderMain() {
   const steps = [
     [1, "자료 올리기", true, ""],
     [2, "상품 정보 확인", !!p.card, "상품 분석을 마치면 열립니다"],
-    [3, "상세페이지 편집", !!p.page, "상세페이지 구성을 만들면 열립니다"],
-    [4, "이미지로 저장", !!p.page, "상세페이지 구성을 만들면 열립니다"],
+    [3, "홍보 사진", !!p.card, "상품 분석을 마치면 열립니다"],
+    [4, "상세페이지 편집", !!p.page, "상세페이지 구성을 만들면 열립니다"],
+    [5, "이미지로 저장", !!p.page, "상세페이지 구성을 만들면 열립니다"],
   ];
   $("#steps").innerHTML = `<nav class="steps-nav" aria-label="작업 단계">${steps.map(([n, l, ok, why]) => `<button type="button" data-step="${n}" ${S.step === n ? `class="on" aria-current="step"` : ""} ${ok ? "" : `disabled title="${why}"`}><span class="n">${n}</span>${l}</button>`).join("")}</nav>`;
   m.innerHTML = `<div class="wrap">
@@ -177,7 +181,7 @@ function renderMain() {
     S.step = +b.dataset.step; renderMain(); scroller().scrollTop = 0;
   }));
   renderJobs();
-  ({ 1: renderStep1, 2: renderStep2, 3: renderStep3, 4: renderStep4 })[S.step]();
+  ({ 1: renderStep1, 2: renderStep2, 3: renderShots, 4: renderEditor, 5: renderSave })[S.step]();
 }
 
 // ---------------- 작업 상태 ----------------
@@ -220,7 +224,8 @@ function onJobDone(j) {
   // 새 결과가 기준이므로, 그 화면에서 저장을 기다리던 옛 내용은 버린다
   const drop = () => { clearTimeout(S.saveTimer); S.dirty = false; };
   if (j.kind === "analyze") { if (S.step === 2) drop(); S.next = 2; }
-  if (j.kind === "plan") { if (S.step === 3) drop(); S.next = 3; S.sec = null; }
+  if (j.kind === "lora") S.shot.engine = "flux_lora";
+  if (j.kind === "plan") { if (S.step === 4) drop(); S.next = 4; S.sec = null; }
 }
 
 function renderJobs() {
@@ -249,8 +254,8 @@ function running(kind) {
   return Object.values(S.jobs).some((j) => j.status === "running" && (kind ? j.kind === kind : true));
 }
 
-async function startJob(url) {
-  const j = await api("POST", url);
+async function startJob(url, body) {
+  const j = await api("POST", url, body);
   S.jobs[j.id] = j;
   renderJobs();
   refreshMe();
@@ -260,10 +265,10 @@ async function startJob(url) {
 // ---------------- 1단계: 자료 ----------------
 
 const KIND_HINTS = {
-  product: "여러 각도(정면·옆·디테일)일수록 좋아요. AI 연출 컷의 기준이 됩니다.",
-  drawing: "도안, 치수표, 스펙 문서 사진. 사이즈·스펙 정리에 쓰입니다.",
-  review: "고객 리뷰 사진. 상세페이지에 그대로 쓰려면 '사용 동의'를 체크하세요.",
-  room: "우리 집 침실·욕실·창가 사진. 이 공간에 상품을 넣은 연출 컷을 만듭니다.",
+  product: "여러 각도(정면·옆·디테일)일수록 좋아요. 홍보 사진 속 상품 모양의 기준이 됩니다.",
+  drawing: "도안, 치수표, 스펙 문서 사진. 사이즈·스펙 정리와 상품 모양 확인에 쓰입니다.",
+  review: "고객 리뷰 사진. '사용 동의'를 체크한 사진만 상세페이지와 홍보 사진에 쓰입니다.",
+  room: "우리 집 침실·욕실·창가 사진. 이 공간에 상품을 넣은 홍보 사진을 만듭니다.",
   step: "설치·사용 과정을 순서대로 찍은 사진. 순서대로 올려 주세요.",
 };
 
@@ -315,13 +320,7 @@ function renderStep1() {
       <button type="button" class="btn primary" id="go-analyze" ${running("analyze") ? "disabled" : ""}>${running("analyze") ? "분석하는 중" : "AI로 상품 분석하기"}</button>
     </div>`;
 
-  $$(".drop").forEach((d) => {
-    const input = $("input", d);
-    input.onchange = () => upload(d.dataset.kind, input.files);
-    d.ondragover = (e) => { e.preventDefault(); d.classList.add("over"); };
-    d.ondragleave = () => d.classList.remove("over");
-    d.ondrop = (e) => { e.preventDefault(); d.classList.remove("over"); upload(d.dataset.kind, e.dataTransfer.files); };
-  });
+  bindDrops();
   $$("[data-del]").forEach((b) => (b.onclick = () => guard(async () => {
     if (!confirm("이 사진을 삭제할까요? 되돌릴 수 없습니다.")) return;
     await api("DELETE", `/api/products/${p.id}/files/${b.dataset.del}`);
@@ -335,6 +334,16 @@ function renderStep1() {
     if (S.p.card && !confirm("다시 분석하면 2단계에서 고친 상품 정보가 새 분석 결과로 바뀝니다. 계속할까요?")) return;
     await startJob(`/api/products/${p.id}/analyze`);
     rerender();
+  });
+}
+
+function bindDrops() {
+  $$(".drop").forEach((d) => {
+    const input = $("input", d);
+    input.onchange = () => upload(d.dataset.kind, input.files);
+    d.ondragover = (e) => { e.preventDefault(); d.classList.add("over"); };
+    d.ondragleave = () => d.classList.remove("over");
+    d.ondrop = (e) => { e.preventDefault(); d.classList.remove("over"); upload(d.dataset.kind, e.dataTransfer.files); };
   });
 }
 
@@ -451,19 +460,132 @@ function renderStep2() {
     <div class="actionbar">
       <button type="button" class="btn" id="card-save" ${busy ? "disabled" : ""}>저장</button>
       <span id="save-state">자동 저장됨</span><span class="spacer"></span>
-      <span class="muted">Claude가 구성과 문구를 씁니다. ${cost("plan", 1, "약 200~500원")}</span>
-      <button type="button" class="btn primary" id="go-plan" ${busy || running("plan") ? "disabled" : ""}>${running("plan") ? "구성하는 중" : "상세페이지 구성 만들기"}</button>
+      <button type="button" class="btn primary" id="go-shots" ${busy ? "disabled" : ""}>홍보 사진 만들러 가기</button>
     </div>`;
   $("#card-save").onclick = () => saveNow(false);
-  $("#go-plan").onclick = () => guard(async () => {
-    if (S.p.page && !confirm("지금 상세페이지 구성을 새로 만들면 기존 문구 편집 내용이 바뀝니다. 계속할까요? (만든 이미지 파일은 남습니다)")) return;
+  $("#go-shots").onclick = () => guard(async () => {
     if (!(await saveNow(false))) return;
-    await startJob(`/api/products/${S.p.id}/plan`);
+    S.step = 3; renderMain(); scroller().scrollTop = 0;
+  });
+}
+
+// ---------------- 3단계: 홍보 사진 ----------------
+
+const PEOPLE = { none: "사람 없음", hand: "손만", person: "사람 포함" };
+const SHOT_ENGINES = { nano_banana: "Nano Banana", nano_banana_2: "Nano Banana 2", flux_lora: "학습한 상품 모델" };
+const MATCH = { same: "다른 점을 찾지 못함", minor: "확인 필요", different: "원본과 다름", unknown: "비교하지 못함" };
+
+function shotHTML(s) {
+  const c = s.check;
+  return `<li>
+    <button type="button" class="face" data-keep="${s.id}" aria-pressed="${s.keep}"><img src="${fileUrl(s.path)}" alt="" loading="lazy"><span class="mark">${icon("check")}</span><span class="name">${esc(s.label)}</span></button>
+    <p class="verdict ${c?.match === "different" ? "bad" : ""}">${c ? MATCH[c.match] : "비교 전"}${c?.issues.length ? `<span>${c.issues.map(esc).join("<br>")}</span>` : ""}</p>
+    <div class="row"><a href="${fileUrl(s.path)}" target="_blank" rel="noopener">크게 보기</a><button type="button" class="btn plain danger" data-shot-del="${s.id}" aria-label="${esc(s.label)} 삭제">삭제</button></div>
+  </li>`;
+}
+
+function renderShots() {
+  const o = S.shot, p = S.p;
+  const of = (k) => p.files.filter((f) => f.kind === k);
+  const rooms = of("room"), shots = [...(p.shots || [])].reverse();
+  const kept = shots.filter((s) => s.keep).length;
+  const refs = of("product").length || of("drawing").length || p.files.some((f) => f.kind === "review" && f.consent);
+  const busy = running("shots"), planning = running("plan");
+  const lora = p.lora?.status, training = running("lora") || lora === "training", minPhotos = S.settings.lora_min_photos;
+  const nPhotos = of("product").length;
+  if (o.engine === "flux_lora" && lora !== "ready") o.engine = "nano_banana";
+  const roomHint = () => !rooms.length ? "배경 사진이 없으면 AI가 상품에 어울리는 곳을 정합니다."
+    : o.engine === "flux_lora" ? "학습한 모델은 배경 사진을 그대로 쓰지 못하고 비슷한 곳을 새로 그립니다. 실제 배경에 넣으려면 Nano Banana를 고르세요."
+      : "고른 배경에 상품을 넣습니다. 여러 장이면 번갈아 씁니다.";
+  const price = () => cost("image", o.count, `사진값 ${won(o.count * S.settings.price_krw[o.engine])}, 장면 구성과 비교 비용은 별도`);
+  const radios = (name, list, label) => `<fieldset class="choice"><legend>${label}</legend>${list.map(([v, t]) => `<label class="check"><input type="radio" name="${name}" value="${v}" ${String(o[name]) === String(v) ? "checked" : ""}>${t}</label>`).join("")}</fieldset>`;
+  $("#stepbody").innerHTML = `
+    <div class="work">
+      <form id="shot-form" class="shot-form">
+        <section>
+          <h2>배경</h2>
+          <p class="hint" id="room-hint">${roomHint()}</p>
+          <div class="sheet">${rooms.map((r, i) => `<button type="button" class="face" data-room="${r.id}" aria-pressed="${!o.off.has(r.id)}" aria-label="배경 사진 ${i + 1}"><img src="${fileUrl(r.path)}" alt="" loading="lazy"><span class="mark">${icon("check")}</span></button>`).join("")}${dropHTML("room", "배경 사진")}</div>
+          <div class="train">
+            <h2>상품 학습 <span class="muted">${training ? "학습 중" : lora === "ready" ? "학습 완료" : "선택"}</span></h2>
+            <p class="hint">${lora === "ready" ? "학습한 모델로 홍보 사진을 만들 수 있습니다. 상품 사진을 더 올렸다면 다시 학습하세요."
+              : `이 상품만 익힌 모델을 만듭니다. 학습 없이도 사진을 만들 수 있으니, 상품 모양이 자꾸 달라질 때 해 보세요. 상품 사진은 15~30장이 좋습니다.`}</p>
+            <div class="row"><button type="button" class="btn" id="lora" ${training || nPhotos < minPhotos ? "disabled" : ""}>${training ? "학습하는 중" : lora === "ready" ? "다시 학습" : "학습 시작"}</button>
+              <span class="muted">${nPhotos < minPhotos ? `상품 사진 ${minPhotos}장부터 할 수 있습니다. 지금 ${nPhotos}장` : `20~60분, ${cost("lora", 1, won(S.settings.price_krw.lora_train))}`}</span></div>
+          </div>
+        </section>
+        <section class="stack">
+          <h2>사진 설정</h2>
+          ${radios("people", Object.entries(PEOPLE), "사람")}
+          ${radios("count", [4, 8, 12].filter((n) => n <= S.settings.shots_per_run).map((n) => [n, `${n}장`]), "장수")}
+          <label>상품을 놓을 곳<input type="text" name="place" maxlength="200" autocomplete="off" placeholder="예) 침대 위, 창가. 비워 두면 AI가 정합니다" value="${esc(o.place)}"></label>
+          <label>AI 모델<select name="engine">${Object.entries(SHOT_ENGINES).filter(([k]) => k !== "flux_lora" || lora === "ready").map(([k, v]) => `<option value="${k}" ${o.engine === k ? "selected" : ""}>${v}, 한 장 ${won(S.settings.price_krw[k])}</option>`).join("")}</select></label>
+          <div class="row"><button type="submit" class="btn ${kept ? "" : "primary"}" ${busy || !refs ? "disabled" : ""}>${busy ? "만드는 중" : "홍보 사진 만들기"}</button><span class="muted" id="shot-cost">${price()}</span></div>
+          ${refs ? "" : `<p class="formerror">1단계에서 상품 사진을 먼저 올려 주세요.</p>`}
+        </section>
+      </form>
+      <section class="shots">
+        <h2>만든 사진 ${shots.length ? `<span class="muted">${shots.length}장 중 ${kept}장 고름</span>` : ""}</h2>
+        ${shots.length ? `<p class="hint">상세페이지에 쓸 사진을 누르세요. AI 비교는 틀릴 수 있으니 원본과 직접 견주어 보세요.</p>
+          ${of("product").length ? `<div class="originals"><span>원본</span>${of("product").slice(0, 6).map((f) => `<a href="${fileUrl(f.path)}" target="_blank" rel="noopener"><img src="${fileUrl(f.path)}" alt="원본 상품 사진" loading="lazy"></a>`).join("")}</div>` : ""}
+          <ul class="shotlist">${shots.map(shotHTML).join("")}</ul>` : `<p class="muted">아직 만든 사진이 없습니다.</p>`}
+      </section>
+    </div>
+    <div class="actionbar">
+      <span class="spacer"></span>
+      <span class="muted">Claude가 ${kept ? "고른 사진을 보고 " : ""}구성과 문구를 씁니다. ${cost("plan", 1, "약 200~500원")}</span>
+      <button type="button" class="btn ${kept ? "primary" : ""}" id="go-plan" ${planning || busy ? "disabled" : ""}>${planning ? "구성하는 중" : kept ? `사진 ${kept}장으로 상세페이지 만들기` : "사진 없이 상세페이지 만들기"}</button>
+    </div>`;
+
+  bindDrops();
+  const form = $("#shot-form");
+  form.oninput = (e) => {
+    const { name, value } = e.target;
+    if (!(name in o)) return;
+    o[name] = name === "count" ? +value : value;
+    $("#shot-cost").textContent = price();
+    $("#room-hint").textContent = roomHint();
+  };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    guard(async () => {
+      await startJob(`/api/products/${p.id}/shots`, {
+        count: o.count, people: o.people, place: o.place, engine: o.engine,
+        rooms: rooms.map((r) => r.id).filter((id) => !o.off.has(id)),
+      });
+      rerender();
+    });
+  };
+  $("#lora").onclick = () => guard(async () => {
+    if (!confirm(`상품 사진 ${nPhotos}장으로 학습합니다. 20~60분 걸립니다. ${cost("lora", 1, won(S.settings.price_krw.lora_train))}. 진행할까요?`)) return;
+    await startJob(`/api/products/${p.id}/lora`);
+    rerender();
+  });
+  $$("[data-room]").forEach((b) => (b.onclick = () => {
+    const id = b.dataset.room;
+    if (!o.off.delete(id)) o.off.add(id);
+    b.setAttribute("aria-pressed", String(!o.off.has(id)));
+  }));
+  const refocus = (id) => $(`[data-keep="${id}"]`)?.focus({ preventScroll: true });
+  $$("[data-keep]").forEach((b) => (b.onclick = () => guard(async () => {
+    const id = b.dataset.keep;
+    S.p = await api("PATCH", `/api/products/${p.id}/shots/${id}`, { keep: b.getAttribute("aria-pressed") !== "true" });
+    rerender();
+    refocus(id);
+  })));
+  $$("[data-shot-del]").forEach((b) => (b.onclick = () => guard(async () => {
+    if (!confirm("이 사진을 삭제할까요? 상세페이지에 쓴 사진이면 거기서도 빠집니다.")) return;
+    S.p = await api("DELETE", `/api/products/${p.id}/shots/${b.dataset.shotDel}`);
+    rerender();
+  })));
+  $("#go-plan").onclick = () => guard(async () => {
+    if (S.p.page && !confirm("상세페이지를 새로 만들면 지금 문구와 섹션 순서가 새 내용으로 바뀝니다. 계속할까요?")) return;
+    await startJob(`/api/products/${p.id}/plan`);
     rerender();
   });
 }
 
-// ---------------- 3단계: 편집 ----------------
+// ---------------- 4단계: 편집 ----------------
 
 const IMAGE_TYPES = ["hero", "problem", "benefits", "scene", "how_it_works"];
 const NO_ITEMS = ["specs", "sizes", "reviews"];
@@ -471,13 +593,14 @@ const ITEM_COLS = {
   problem: ["불편", "짧은 설명"], benefits: ["장점", "설명"], how_it_works: ["단계", "설명"], install_steps: ["단계", "설명"],
   faq: ["질문", "답변"], notice: ["추가 주의사항", "설명"],
 };
-const ENGINES = { nano_banana: "Nano Banana (추천)", flux_kontext: "FLUX Kontext", flux_lora: "FLUX LoRA (상품 학습)" };
+const ENGINES = { nano_banana: "Nano Banana (추천)", flux_kontext: "FLUX Kontext", flux_lora: "학습한 상품 모델" };
 
 function galleryHTML(s) {
   const img = s.image || {};
   const cands = img.candidates || [];
   const uploads = S.p.files.filter((f) => ["product", "room", "step"].includes(f.kind) || (f.kind === "review" && f.consent));
   const list = [
+    ...(S.p.shots || []).filter((x) => x.keep || x.path === img.selected).map((x) => [x.path, x.label]),
     ...cands.map((c, i) => [c, `AI 사진 ${i + 1}`]).reverse(),
     ...uploads.map((f) => [f.path, S.settings.file_kinds[f.kind]]),
   ];
@@ -505,8 +628,8 @@ function sectionHTML(s, i, n) {
         <p class="hint">AI 사진은 상품 모양·망·색이 실물과 같은지 꼭 확인하고 고르세요. 실물과 다르면 반품 사유가 됩니다.</p>
         <button type="button" class="btn" data-unsel="${s.id}" ${img.selected ? "" : "hidden"}>사진 빼기</button>
         <label>장면 설명 <span class="hint">영어 권장, 한국어도 가능</span><textarea data-i="prompt" rows="3">${esc(img.prompt)}</textarea></label>
-        ${rooms.length ? `<div><label class="check"><input type="checkbox" data-i="use_room_photo" ${img.use_room_photo ? "checked" : ""}>올린 공간 사진에 상품 넣기</label>
-          ${rooms.length > 1 ? `<select data-i="room_file_id" aria-label="사용할 공간 사진">${rooms.map((r, k) => `<option value="${r.id}" ${img.room_file_id === r.id ? "selected" : ""}>공간 사진 ${k + 1}</option>`).join("")}</select>` : ""}</div>` : ""}
+        ${rooms.length ? `<div><label class="check"><input type="checkbox" data-i="use_room_photo" ${img.use_room_photo ? "checked" : ""}>올린 배경 사진에 상품 넣기</label>
+          ${rooms.length > 1 ? `<select data-i="room_file_id" aria-label="사용할 배경 사진">${rooms.map((r, k) => `<option value="${r.id}" ${img.room_file_id === r.id ? "selected" : ""}>배경 사진 ${k + 1}</option>`).join("")}</select>` : ""}</div>` : ""}
         <details><summary>AI 엔진과 비율</summary><div class="stack">
           <label>AI 엔진<select data-i="engine">${Object.entries(ENGINES).filter(([k]) => k !== "flux_lora" || loraReady || img.engine === "flux_lora").map(([k, v]) => `<option value="${k}" ${img.engine === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
           <label>비율<select data-i="aspect_ratio">${["4:3", "1:1", "3:4", "16:9"].map((a) => `<option ${img.aspect_ratio === a ? "selected" : ""}>${a}</option>`).join("")}</select></label>
@@ -534,13 +657,12 @@ function sectionHTML(s, i, n) {
   </section>`;
 }
 
-function renderStep3() {
+function renderEditor() {
   const page = S.p.page;
   const secs = page.sections;
   const price = S.settings.price_krw;
   const cand = S.settings.candidates;
-  const todo = secs.filter((s) => s.image && s.image.needed && !(s.image.candidates || []).length);
-  const lora = S.p.lora;
+  const todo = secs.filter((s) => s.image && s.image.needed && !s.image.selected && !(s.image.candidates || []).length);
   const labels = S.settings.type_labels;
   const busy = running("plan");
   if (S.sec !== "page" && !secs.some((s) => s.id === S.sec)) S.sec = secs.length ? secs[0].id : "page";
@@ -550,7 +672,7 @@ function renderStep3() {
       <fieldset class="editor" ${busy ? "disabled" : ""}>
         <nav class="outline" aria-label="상세페이지 섹션">
           <ol>${secs.map((s, i) => `<li><button type="button" class="pick" data-open="${s.id}"><span class="n">${i + 1}</span>${esc(labels[s.type] || s.type)}</button></li>`).join("")}</ol>
-          <button type="button" class="pick" data-open="page">썸네일 배지, 상품 학습</button>
+          <button type="button" class="pick" data-open="page">썸네일 배지</button>
           <div class="add-sec">
             <select id="add-type" aria-label="추가할 섹션 종류">${Object.entries(labels).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
             <button type="button" class="btn" id="add-sec">섹션 추가</button>
@@ -561,13 +683,6 @@ function renderStep3() {
           <section class="stack" data-panel="page" ${S.sec === "page" ? "" : "hidden"}>
             <h2>썸네일 배지</h2>
             <div class="field"><input type="text" id="badges" aria-label="썸네일 배지" autocomplete="off" value="${esc((page.thumbnail_badges || []).join(", "))}"><p class="hint">쉼표로 구분, 최대 3개</p></div>
-            <h2>상품 학습 (FLUX LoRA)</h2>
-            <p class="hint">상품 사진 15~30장으로 이 상품 전용 AI를 학습시킵니다. 20~60분 걸립니다. ${cost("lora", 1, won(price.lora_train))}. 학습 후 'FLUX LoRA' 엔진을 고를 수 있습니다.
-            망이나 투명 소재는 학습해도 완벽하지 않을 수 있어요. Nano Banana로 먼저 해보고 부족할 때 쓰세요.</p>
-            <div class="row">
-              <button type="button" class="btn" id="lora" ${running("lora") || (lora && lora.status === "training") ? "disabled" : ""}>${lora && lora.status === "ready" ? "다시 학습" : "학습 시작"}</button>
-              <span>상태: <b>${lora ? (lora.status === "ready" ? "학습 완료" : "학습 중") : "학습 안 함"}</b></span>
-            </div>
           </section>
         </div>
         <div class="preview">
@@ -643,12 +758,6 @@ function renderStep3() {
     S.p = await api("POST", `/api/products/${S.p.id}/sections/${b.dataset.unsel}/select`, { path: null });
     rerender();
   })));
-  $("#lora").onclick = () => guard(async () => {
-    const n = S.p.files.filter((f) => f.kind === "product").length;
-    if (!confirm(`상품 사진 ${n}장으로 학습합니다. 20~60분 걸립니다. ${cost("lora", 1, won(price.lora_train))}. 진행할까요?`)) return;
-    await startJob(`/api/products/${S.p.id}/lora`);
-    $("#lora").disabled = true;
-  });
 }
 
 // 섹션 하나만 펼치고, 미리보기도 그 섹션으로 옮긴다
@@ -666,7 +775,7 @@ function markPreview() {
   try {
     $("#pv").contentWindow.document.querySelectorAll("body > section").forEach((el, i) => {
       const on = ids[i] === S.sec;
-      el.style.cssText = `cursor:pointer;${on ? "outline:6px solid #141414;outline-offset:-6px;box-shadow:inset 0 0 0 10px #fff" : ""}`;
+      el.style.cssText = `cursor:pointer;${on ? "outline:3px solid var(--primary);outline-offset:-3px;box-shadow:inset 0 0 0 5px #fff" : ""}`;
       el.onclick = () => openSection(ids[i]);
     });
   } catch {}
@@ -698,7 +807,7 @@ function collectPage() {
   return { ...S.p.page, thumbnail_badges: badges, sections };
 }
 
-// ---------------- 자동 저장 (1~3단계 공통) ----------------
+// ---------------- 자동 저장 (1, 2, 4단계 공통) ----------------
 
 function setSaveState(text, bad = false) {
   const st = $("#save-state");
@@ -762,9 +871,11 @@ function refreshPreview() {
   f.src = `/api/products/${S.p.id}/preview?t=${Date.now()}`;
 }
 
-// ---------------- 4단계: 저장 ----------------
+// ---------------- 5단계: 저장 ----------------
 
-function renderStep4() {
+const SPLITS = { 2400: "높이 2,400px 정도로 나누기 (추천)", 1200: "높이 1,200px 정도로 짧게", 4000: "높이 4,000px 정도로 길게", section: "섹션마다 한 장씩", none: "나누지 않고 긴 이미지 한 장" };
+
+function renderSave() {
   const outs = S.p.outputs || [];
   const imgs = outs.filter((f) => f.endsWith(".jpg"));
   const zip = outs.find((f) => f.endsWith(".zip"));
@@ -775,7 +886,8 @@ function renderStep4() {
       <div class="finish">
         <section>
           <h2>쇼핑몰용 이미지</h2>
-          <p class="hint">폭 860px 상세페이지를 섹션 경계에서 나눠 여러 장으로 저장하고, 1000×1000 썸네일도 함께 만듭니다.</p>
+          <p class="hint">폭 860px 상세페이지 전체 한 장과 나눈 이미지, 1000×1000 썸네일을 함께 만듭니다. 섹션 중간은 자르지 않습니다.</p>
+          <label class="split">상세페이지 나누기<select id="split">${Object.entries(SPLITS).map(([k, v]) => `<option value="${k}" ${(S.p.split || "2400") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
           ${imgs.length ? `<div class="outputs">${imgs.map((f) => `<a href="${fileUrl("output/" + f)}?t=${Date.now()}" target="_blank" rel="noopener"><img src="${fileUrl("output/" + f)}?t=${Date.now()}" alt="" loading="lazy"${f.startsWith("썸네일") ? ` class="square"` : ""}>${esc(f)}</a>`).join("")}</div>` : `<p class="empty muted">아직 저장한 이미지가 없습니다.</p>`}
         </section>
         <section>
@@ -796,7 +908,8 @@ function renderStep4() {
       <button type="button" class="btn primary" id="export" ${running("export") ? "disabled" : ""}>${running("export") ? "저장하는 중" : "이미지로 저장하기"}</button>
     </div>`;
   $("#export").onclick = () => guard(async () => {
-    await startJob(`/api/products/${S.p.id}/export`);
+    S.p.split = $("#split").value;
+    await startJob(`/api/products/${S.p.id}/export`, { split: S.p.split });
     rerender();
   });
 }

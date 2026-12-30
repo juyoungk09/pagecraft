@@ -1,4 +1,4 @@
-/* PageCraft 색·글자·간격 설정. 흑백 단색. 색은 상품 사진에서만 나온다. */
+/* PageCraft 색·글자·간격 설정. 파랑 한 색조에서 명도와 채도만 바꿔 쓴다. 그라데이션은 쓰지 않는다. */
 :root {
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 22px; --space-xl: 34px; --space-2xl: 54px; --space-3xl: 84px;
   --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.125rem; --text-xl: 1.375rem; --text-2xl: 2.125rem;
@@ -6,10 +6,15 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-micro: 120ms; --dur-short: 220ms;
 
-  --color-paper: #ffffff; --color-paper-2: #ffffff; --color-paper-3: #f0f0f0;
-  --color-ink: #141414; --color-ink-2: #404040; --color-muted: #636363;
-  --color-rule: #dcdcdc; --color-edge: #858585;
-  --color-accent: #141414; --color-accent-deep: #3a3a3a; --color-accent-ink: #ffffff; --color-focus: #141414;
+  /* primary: 가장 중요한 버튼, 위쪽 줄, 선택 표시 */
+  --color-primary: #0046c8; --color-primary-strong: #032e84; --color-on-primary: #ffffff; --color-on-primary-soft: #d2e2ff;
+  /* secondary: 보조 버튼 */
+  --color-secondary: #d5e4fe; --color-secondary-strong: #b9d2ff; --color-on-secondary: #032e84;
+  /* tertiary: 안내 상자, 사진 빈칸 같은 옅은 면 */
+  --color-tertiary: #f0f5fe;
+  /* 글자와 선 */
+  --color-paper: #ffffff; --color-ink: #11161f; --color-ink-2: #374050; --color-muted: #545e6f;
+  --color-rule: #d9dee8; --color-edge: #778193; --color-focus: #0046c8;
   --color-error: #c00f1f;
   --color-scrim: rgb(0 0 0 / 0.5);
 

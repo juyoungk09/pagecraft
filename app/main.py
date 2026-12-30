@@ -2,8 +2,9 @@
 import json
 import re
 import shutil
+import traceback
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urlparse
 
 from fastapi import Body, Cookie, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
@@ -220,6 +221,8 @@ def get_settings(user: dict = Depends(current)):
         "keys": config.has_keys(),
         "price_krw": {k: round(v * config.KRW_PER_USD) for k, v in config.PRICE_USD.items()},
         "candidates": config.CANDIDATES_PER_SECTION,
+        "shots_per_run": config.SHOTS_PER_RUN,
+        "lora_min_photos": config.LORA_MIN_PHOTOS,
         "file_kinds": storage.FILE_KINDS,
         "type_labels": render.TYPE_LABELS,
     }
@@ -424,9 +427,112 @@ def plan(pid: str, user: dict = Depends(current), product: dict = Depends(owned)
         job["message"] = "상세페이지 구성과 문구를 쓰는 중…"
         page = _normalize_page(claude_ai.plan(storage.product_dir(pid), storage.get(pid)))
         spent(1)
-        storage.update(pid, lambda d: d.__setitem__("page", page))
+
+        def fn(d):
+            for s in page["sections"]:  # 구성하는 동안 지운 사진은 뺀다
+                if s["image"]["selected"] and not storage.public_file(pid, s["image"]["selected"]):
+                    s["image"]["selected"] = None
+            d["page"] = page
+
+        storage.update(pid, fn)
 
     return _charged(pid, user, "plan", 1, "plan", "상세페이지 구성", work)
+
+
+@app.post("/api/products/{pid}/shots")
+def make_shots(pid: str, count: int = Body(4), people: str = Body("none"), place: str = Body(""),
+               rooms: list[str] = Body([]), engine: str = Body("nano_banana"),
+               user: dict = Depends(current), product: dict = Depends(owned)):
+    """홍보 사진 여러 장: 장면 정하기 → 사진 만들기 → 원본과 비교."""
+    _need("anthropic")
+    _need("fal")
+    if not product.get("card"):
+        raise HTTPException(400, "상품 분석을 먼저 해 주세요.")
+    if not storage.refs_of(product, 1):
+        raise HTTPException(400, "상품 사진을 먼저 올려 주세요.")
+    if not 1 <= count <= config.SHOTS_PER_RUN:
+        raise HTTPException(400, f"한 번에 {config.SHOTS_PER_RUN}장까지 만들 수 있습니다.")
+    if people not in imagegen.PEOPLE or engine not in ("nano_banana", "nano_banana_2", "flux_lora") or len(place) > 200:
+        raise HTTPException(400, "사진 설정이 올바르지 않습니다.")
+    if engine == "flux_lora" and (product.get("lora") or {}).get("status") != "ready":
+        raise HTTPException(400, "상품 학습을 먼저 해 주세요.")
+    if len(product.get("shots", [])) + count > config.MAX_SHOTS:
+        raise HTTPException(400, f"홍보 사진은 상품마다 {config.MAX_SHOTS}장까지 둘 수 있습니다. 안 쓰는 사진을 지워 주세요.")
+    places = [f for f in storage.files_of(product, "room") if f["id"] in rooms]
+
+    def work(job, spent):
+        pdir = storage.product_dir(pid)
+        job["message"] = "상품과 배경을 보고 장면을 정하는 중…"
+        scenes = claude_ai.scenes(pdir, storage.get(pid), places[:count], count, people, place.strip(), words_only=engine == "flux_lora")
+        used_rooms = places[:count]
+
+        def one(k: int) -> dict:
+            path = imagegen.generate_shot(pid, scenes[k], used_rooms[k % len(used_rooms)] if used_rooms else None, people, engine)
+            shot = {"id": uuid.uuid4().hex[:10], "path": path, "label": scenes[k]["label"][:40], "keep": False, "check": None}
+            storage.update(pid, lambda d: d.setdefault("shots", []).append(shot))
+            return shot
+
+        made, errors = [], []
+        job["message"] = f"사진을 만드는 중… 0/{count}장"
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            for fut in as_completed([ex.submit(one, k) for k in range(count)]):
+                try:
+                    made.append(fut.result())
+                    spent(1)
+                except Exception as e:
+                    errors.append(jobs.friendly_error(e))
+                job["message"] = f"사진을 만드는 중… {len(made)}/{count}장"
+
+        if made:
+            job["message"] = "만든 사진을 원본 상품과 비교하는 중…"
+            groups = [made[i:i + 4] for i in range(0, len(made), 4)]
+            with ThreadPoolExecutor(max_workers=3) as ex:
+                list(ex.map(lambda g: _compare_shots(pid, g), groups))
+        if errors:
+            raise RuntimeError(f"{count}장 중 {len(errors)}장을 만들지 못했습니다. {errors[0]}")
+
+    return _charged(pid, user, "image", count, "shots", f"홍보 사진 {count}장", work)
+
+
+def _compare_shots(pid: str, group: list[dict]) -> None:
+    """비교에 실패해도 사진은 남긴다."""
+    try:
+        found = claude_ai.compare(storage.product_dir(pid), storage.get(pid), [s["path"] for s in group])
+    except Exception:
+        traceback.print_exc()
+        found = [{"match": "unknown", "issues": []}] * len(group)
+    by_id = {s["id"]: c for s, c in zip(group, found)}
+
+    def fn(d):
+        for s in d.get("shots", []):
+            if s["id"] in by_id:
+                s["check"] = by_id[s["id"]]
+
+    storage.update(pid, fn)
+
+
+@app.patch("/api/products/{pid}/shots/{shot_id}")
+def keep_shot(pid: str, shot_id: str, keep: bool = Body(..., embed=True), _: dict = Depends(owned)):
+    def fn(d):
+        for s in d.get("shots", []):
+            if s["id"] == shot_id:
+                s["keep"] = keep
+
+    return storage.update(pid, fn)
+
+
+@app.delete("/api/products/{pid}/shots/{shot_id}")
+def delete_shot(pid: str, shot_id: str, _: dict = Depends(owned)):
+    def fn(d):
+        gone = [s["path"] for s in d.get("shots", []) if s["id"] == shot_id]
+        d["shots"] = [s for s in d.get("shots", []) if s["id"] != shot_id]
+        for s in (d.get("page") or {}).get("sections", []):
+            if s["image"].get("selected") in gone:
+                s["image"]["selected"] = None
+        for path in gone:
+            (storage.product_dir(pid) / path).unlink(missing_ok=True)
+
+    return storage.update(pid, fn)
 
 
 def _generate_one(pid: str, sid: str) -> int:
@@ -462,7 +568,7 @@ def generate(pid: str, sid: str, user: dict = Depends(current), product: dict = 
 def generate_all(pid: str, user: dict = Depends(current), product: dict = Depends(owned)):
     _need("fal")
     targets = [s["id"] for s in (product.get("page") or {}).get("sections", [])
-               if s["image"].get("needed") and not s["image"].get("candidates")]
+               if s["image"].get("needed") and not s["image"].get("candidates") and not s["image"].get("selected")]
     if not targets:
         raise HTTPException(400, "새로 만들 이미지가 없습니다.")
 
@@ -493,8 +599,10 @@ def select_image(pid: str, sid: str, path: str | None = Body(None, embed=True), 
 
 
 @app.post("/api/products/{pid}/lora")
-def train_lora(pid: str, user: dict = Depends(current), _: dict = Depends(owned)):
+def train_lora(pid: str, user: dict = Depends(current), product: dict = Depends(owned)):
     _need("fal")
+    if len(storage.files_of(product, "product")) < config.LORA_MIN_PHOTOS:
+        raise HTTPException(400, f"상품 학습에는 상품 사진이 {config.LORA_MIN_PHOTOS}장 이상 필요합니다.")
 
     def work(job, spent):
         job["message"] = "상품 학습 중… (20~60분, 창을 닫지 마세요)"
@@ -528,7 +636,10 @@ def thumb(mode: str = "scene", product: dict = Depends(owned)):
 
 
 @app.post("/api/products/{pid}/export")
-def export(pid: str, user: dict = Depends(current), _: dict = Depends(owned)):
+def export(pid: str, split: str = Body("2400", embed=True), user: dict = Depends(current), _: dict = Depends(owned)):
+    if split not in render.SPLITS:
+        raise HTTPException(400, "나누는 방법이 올바르지 않습니다.")
+    storage.update(pid, lambda d: d.__setitem__("split", split))
 
     def work(job):
         job["message"] = "이미지로 저장하는 중…"

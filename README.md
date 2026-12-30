@@ -3,8 +3,8 @@
 상품 사진, 도안, 리뷰로 쇼핑몰 상세페이지(860px)와 썸네일을 만드는 웹 도구. 사용자마다 로그인해서 자기 상품만 보고, 관리자가 AI 사용 횟수를 정한다.
 
 - **Claude**: 상품 분석(상품 카드), 상세페이지 구성과 문구
-- **fal (Nano Banana / FLUX Kontext)**: 실제 상품 사진을 참조한 연출 컷
-- **FLUX LoRA (선택)**: 상품 사진 15~30장으로 상품 전용 학습
+- **fal (Nano Banana / FLUX Kontext)**: 배경 사진에 실제 상품을 넣은 홍보 사진. Claude가 원본과 비교해 다른 점을 표시
+- **FLUX LoRA (선택)**: 홍보 사진 단계에서 상품 사진 15~30장으로 상품 전용 모델을 학습해 사진 생성에 사용
 - 원리 그림, 설치 단계, 사이즈표, 스펙표는 AI 이미지 없이 템플릿으로 그려서 **0원**
 
 ## 처음 설정 (한 번만)
@@ -22,10 +22,11 @@
 
 | 단계 | 할 일 | 비용(대략) |
 |---|---|---|
-| 1. 자료 올리기 | 상품 사진, 도안·스펙, 리뷰 사진(동의 체크), 공간 사진, 설치 과정 사진, 설명과 리뷰 글 | – |
+| 1. 자료 올리기 | 상품 사진, 도안·스펙, 리뷰 사진(동의 체크), 배경 사진, 설치 과정 사진, 설명과 리뷰 글 | – |
 | 2. 상품 정보 확인 | AI가 정리한 장점·스펙·사이즈 확인, "확인 필요" 항목 수정 | 100~300원 |
-| 3. 상세페이지 편집 | 문구 수정, 섹션 순서 변경, AI 연출 컷 생성·선택 (올린 사진도 선택 가능) | 연출 컷 1장당 약 55원 |
-| 4. 이미지로 저장 | 섹션 경계에서 나눈 상세페이지 JPG + 썸네일 2종 + zip | 0원 |
+| 3. 홍보 사진 | (선택) 상품 학습 1회 약 2,800원. 배경, 사람(없음·손만·포함), 장수를 고르면 여러 장을 만들고 원본과 비교. 쓸 사진을 고르면 그 사진을 보고 상세페이지를 구성 | 1장당 약 55원 + 장면 구성·비교, 상세페이지 구성 200~500원 |
+| 4. 상세페이지 편집 | 문구 수정, 섹션 순서 변경, 사진 교체 | 새 AI 사진 1장당 약 55원 |
+| 5. 이미지로 저장 | 높이나 섹션 단위로 나눈 상세페이지 JPG, 전체 한 장 + 썸네일 2종 + zip | 0원 |
 
 ## 사용자와 횟수 제한
 
@@ -34,21 +35,20 @@
 - 관리자도 다른 사용자의 상품은 볼 수 없다
 - 관리자가 비밀번호를 잊으면 서버에서 `python -m app.accounts 이메일`로 임시 비밀번호를 만든다
 
-## 서버에 올리기 (Ubuntu + Cloudflare 터널)
+## 서버에 올리기 (Ubuntu + Docker)
 
-서버에 Docker와 git이 있어야 한다. 포트는 열지 않아도 된다.
+서버에 Docker와 git이 있어야 한다.
 
-1. 서버에서 `git clone 저장소주소 pagecraft && cd pagecraft` (비공개 저장소면 GitHub의 Deploy key를 서버에 등록한다)
-2. Cloudflare Zero Trust에서 터널을 만들고 토큰을 복사한다
-3. 서버의 이 폴더에 `.env`를 만들고 `TUNNEL_TOKEN=토큰`을 적는다 (`.env`는 GitHub에 올라가지 않는다)
-4. `docker compose --profile tunnel up -d --build`
-5. 터널의 공개 주소(Public Hostname)를 내 도메인으로 하고, 서비스는 `http://app:8760`으로 한다
-6. `docker compose logs app`에 나온 설정 코드로 바로 관리자 계정을 만든다
+1. `git clone https://github.com/juyoungk09/pagecraft.git && cd pagecraft`
+2. `docker compose up -d --build`
+3. `docker compose logs app`에 나온 설정 코드를 확인한다
+4. 앱은 서버 안의 `http://localhost:8760`에서만 열린다. 서버에서 쓰는 터널이나 리버스 프록시(cloudflared, Caddy, Nginx 등)를 이 주소로 연결한다. 로그인은 https 주소에서만 된다
+5. 도메인으로 접속해 설정 코드로 바로 관리자 계정을 만들고, 관리자 페이지에 API 키를 넣는다
 
-cloudflared가 서버에 이미 돌고 있으면 2, 3은 건너뛰고 `docker compose up -d --build`만 한다. 서비스 주소는 `http://localhost:8760`이다.
-
-- Cloudflare에서 이 주소에 "Cache Everything" 규칙을 걸지 않는다. 로그인한 사람의 사진이 캐시될 수 있다
-- 업데이트: `git pull` 뒤에 4번을 다시 한다. 데이터는 그대로 남는다
+- 포트를 바꾸려면 `.env`에 `PAGECRAFT_HOST_PORT=번호`를 적는다
+- `compose.yaml`의 `PAGECRAFT_CLOUDFLARE: "1"`은 접속자 IP를 Cloudflare가 알려준 값으로 본다는 뜻이다. **Cloudflare를 거치지 않으면 이 줄을 지운다.** 그대로 두면 접속자가 IP를 속여 로그인 시도 제한을 피할 수 있다
+- Cloudflare를 거치면 이 주소에 "Cache Everything" 규칙을 걸지 않는다. 로그인한 사람의 사진이 캐시될 수 있다
+- 업데이트: `git pull` 뒤에 2번을 다시 한다. 데이터는 그대로 남는다
 - 백업: 계정, 상품, 사진, API 키가 모두 `pagecraft_data` 볼륨에 있다
   `docker compose stop app && docker run --rm -v pagecraft_data:/d -v "$PWD":/b ubuntu tar czf /b/backup.tgz -C /d . ; docker compose start app`
 - 작업 상태를 메모리에 두므로 앱은 한 개만 띄운다. 다시 시작하면 하던 작업은 멈추고 횟수는 돌려준다
@@ -67,7 +67,6 @@ app/
   accounts.py    로그인, 사용 횟수, 상품 주인 (data/app.db, SQLite)
   templates/     page.html.j2(상세페이지), thumb.html.j2(썸네일)
 web/             화면 (빌드 없는 HTML/JS/CSS): index(작업), login, admin
-docs/            처음 기획할 때 쓴 조사 자료 (지금 구현과 다른 부분이 있다)
 demo/scripts/    원본 사진 합성 실험
 ```
 

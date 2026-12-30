@@ -16,9 +16,9 @@ Image.MAX_IMAGE_PIXELS = 60_000_000  # 이 값의 2배를 넘는 사진은 거�
 IMAGE_FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "BMP", "TIFF")
 FILE_KINDS = {
     "product": "상품 사진",
+    "room": "배경 사진",
     "drawing": "도안·스펙",
     "review": "리뷰 사진",
-    "room": "공간 사진(연출용)",
     "step": "설치 과정 사진",
 }
 _locks: dict[str, threading.RLock] = defaultdict(threading.RLock)
@@ -58,6 +58,7 @@ def create(name: str) -> dict:
         "review_text": "",
         "files": [],
         "card": None,
+        "shots": [],
         "page": None,
         "lora": None,
         "outputs": [],
@@ -128,6 +129,16 @@ def remove_file(pid: str, fid: str) -> None:
 
 def files_of(data: dict, kind: str) -> list[dict]:
     return [f for f in data["files"] if f["kind"] == kind]
+
+
+def refs_of(data: dict, limit: int) -> list[dict]:
+    """상품 모양의 기준이 되는 사진. 상품 사진이 먼저, 모자라면 동의받은 리뷰 사진과 도안."""
+    reviews = [f for f in files_of(data, "review") if f.get("consent")]
+    return (files_of(data, "product") + reviews[:2] + files_of(data, "drawing")[:1])[:limit]
+
+
+def kept_shots(data: dict) -> list[dict]:
+    return [s for s in data.get("shots", []) if s.get("keep")]
 
 
 def public_file(pid: str, rel: str) -> Path | None:

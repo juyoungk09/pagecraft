@@ -3,7 +3,13 @@
 .env.*
 !.env.example
 data/
-backup.tgz
+*.db
+*.pem
+*.key
+*.tgz
+
+# 원가, 요금제, 사업 전략이 든 기획 문서 (이 PC에만 둔다)
+docs/
 
 # 자동으로 생기는 것
 .venv/
